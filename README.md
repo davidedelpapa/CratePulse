@@ -1,1 +1,2 @@
-# CratePulse
+# Crate Pulse
+The Rust ecosystem, live.
