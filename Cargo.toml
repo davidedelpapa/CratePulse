@@ -5,6 +5,7 @@ edition = "2024"
 
 [lib]
 crate-type = ["cdylib", "rlib"]
+name = "crate_pulse"
 
 [dependencies]
 dappr = { git = "https://github.com/davidedelpapa/dappr" }
