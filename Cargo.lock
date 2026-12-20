@@ -197,7 +197,7 @@ dependencies = [
 [[package]]
 name = "dappr"
 version = "0.1.0"
-source = "git+https://github.com/davidedelpapa/dappr#9a0951ed9259592199ffc6f29a64c7c53e88b3e6"
+source = "git+https://github.com/davidedelpapa/dappr#60c058f4d6e5e29bcea00a4ec224f401aa690bb2"
 dependencies = [
  "csv",
  "dappr-macros",
@@ -214,7 +214,7 @@ dependencies = [
 [[package]]
 name = "dappr-macros"
 version = "0.1.0"
-source = "git+https://github.com/davidedelpapa/dappr#9a0951ed9259592199ffc6f29a64c7c53e88b3e6"
+source = "git+https://github.com/davidedelpapa/dappr#60c058f4d6e5e29bcea00a4ec224f401aa690bb2"
 dependencies = [
  "lightningcss",
  "proc-macro2",
