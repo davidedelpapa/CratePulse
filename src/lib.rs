@@ -44,6 +44,11 @@ fn preview(text: &str) -> String {
     }
 }
 
+/// Compare crate-names written in different styles crate_name VS crate-name
+fn same_crate(a: &str, b: &str) -> bool {
+    a.trim().to_lowercase().replace('-', "_") == b.trim().to_lowercase().replace('-', "_")
+}
+
 /// The crate list as the leaderboard to show
 fn leaderboard(crates: &DTable) -> DTable {
     crates
@@ -91,9 +96,16 @@ fn app(dapp: &Dapp) {
     let find_crate: Signal<Option<CrateInfo>> = computed!(picked, table => {
         table
             .rows()
-            .find(|row| row.text("name") == Some(picked.as_str()))
+            .find(|row| same_crate(&row.text("name").unwrap_or_default(), &(picked.as_str())))
             .map(|row| CrateInfo::from_row(&row))
     });
+    // If not found, we will notice it to the user
+    let crate_not_found: Signal<bool> = computed!(picked, table, find_crate =>{
+        table.n_rows()>0 && picked != "" && find_crate.is_none()
+    });
+    dapp.info(live!("Crate {} not found!", picked))
+        .visible(crate_not_found);
+
     let card = dapp.card().visible(find_crate.map(|found| found.is_some()));
     // With a little helper from my friends...
     let picked_name = get_field(&find_crate, |info| info.name.clone());
