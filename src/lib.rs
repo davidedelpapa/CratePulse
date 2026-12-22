@@ -25,17 +25,16 @@ impl CrateInfo {
                 .unwrap_or_default(),
         }
     }
-    fn get_field<CrateInfo, R, F>(item: Signal<Option<CrateInfo>>, extractor: F) -> R
-    where
-        F: FnOnce(&CrateInfo) -> R,
-        R: Default,
-    {
-        item.map(|found| extractor(&found)).unwrap_or_default()
-    }
 }
-
-type OptSignalCrateInfo = Signal<Option<CrateInfo>>;
-/// generic field estraxxtor over type Signal<Option<CrateInfo>>
+/// One field of the crate found, kept up to date; the default (an empty
+/// text) while there is none.
+fn get_field<R, F>(item: &Signal<Option<CrateInfo>>, extractor: F) -> Signal<R>
+where
+    F: Fn(&CrateInfo) -> R + 'static,
+    R: Default + Clone + 'static,
+{
+    item.map(move |found| found.as_ref().map(&extractor).unwrap_or_default())
+}
 
 /// Cut text at the preview size
 fn preview(text: &str) -> String {
@@ -96,15 +95,26 @@ fn app(dapp: &Dapp) {
             .map(|row| CrateInfo::from_row(&row))
     });
     let card = dapp.card().visible(find_crate.map(|found| found.is_some()));
-    card.header(find_crate.map(|found| match found {
-        Some(info) => info.name.clone(),
-        None => String::new(),
-    }));
-    card.text(find_crate.map(|found| match found {
-        Some(info) => info.description.clone(),
-        None => String::new(),
-    }));
+    // With a little helper from my friends...
+    let picked_name = get_field(&find_crate, |info| info.name.clone());
+    let picked_version = get_field(&find_crate, |info| info.version.clone());
+    card.header(live!("{} ({})", picked_name, picked_version));
+    card.text(get_field(&find_crate, |info| info.description.clone()));
+    let [card_left, card_right] = card.columns();
+    card_left
+        .metric(
+            "Downloads",
+            get_field(&find_crate, |info| format_compact(info.downloads)),
+        )
+        .centered();
+    card_right
+        .metric(
+            "Last 90 Days",
+            get_field(&find_crate, |info| format_compact(info.recent)),
+        )
+        .centered();
 
+    header!("Crates.io");
     // Metrics figures
     let count = table.map(|t| t.n_rows().to_string());
     let total = table.map(|t| column_total(t, "downloads"));
@@ -119,12 +129,14 @@ fn app(dapp: &Dapp) {
     header!("Leaderboard");
 
     let shown = table.map(leaderboard);
-    dapp.table(&shown)
+    let board = dapp
+        .table(&shown)
         .sort_by("downloads", true)
         .search()
         .format("downloads", Format::Compact)
-        .format("last 90 days", Format::Compact)
-        .link("name", |row| {
-            Some(format!("https://crates.io/crates/{}", row.text("name")?))
-        });
+        .format("last 90 days", Format::Compact);
+
+    board.row_clicked(move |row| {
+        crate_name.set(row.text("name").unwrap_or_default());
+    });
 }
