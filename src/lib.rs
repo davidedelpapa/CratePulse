@@ -1,4 +1,5 @@
 use dappr::prelude::*;
+use serde_json;
 
 /// How many characters of a description the leaderboard shows.
 const PREVIEW_CHARS: usize = 40;
@@ -64,6 +65,16 @@ fn column_total(t: &DTable, column: &str) -> String {
         .unwrap_or_default()
 }
 
+/// Json parser for info from crates.io
+fn parse_downloads(text: &str) -> Result<DTable, String> {
+    let json: serde_json::Value = serde_json::from_str(text).map_err(|e| e.to_string())?;
+    let versions =
+        DTable::from_json(&json["version_downloads"].to_string()).map_err(|e| e.to_string())?;
+    let extra_download = DTable::from_json(&json["meta"]["extra_downloads"].to_string())
+        .map_err(|e| e.to_string())?;
+    Ok(versions.append(&extra_download))
+}
+
 #[dappr::main]
 fn app(dapp: &Dapp) {
     dapp.page_width(PageWidth::Full);
@@ -96,17 +107,25 @@ fn app(dapp: &Dapp) {
     let find_crate: Signal<Option<CrateInfo>> = computed!(picked, table => {
         table
             .rows()
-            .find(|row| same_crate(&row.text("name").unwrap_or_default(), &(picked.as_str())))
+            .find(|row| same_crate(row.text("name").unwrap_or_default(), picked.as_str()))
             .map(|row| CrateInfo::from_row(&row))
     });
     // If not found, we will notice it to the user
     let crate_not_found: Signal<bool> = computed!(picked, table, find_crate =>{
-        table.n_rows()>0 && picked != "" && find_crate.is_none()
+        table.n_rows()>0 && !picked.trim().is_empty() && find_crate.is_none()
     });
     dapp.info(live!("Crate {} not found!", picked))
         .visible(crate_not_found);
 
+    let crate_url = live!(
+        "https://crates.io/api/v1/crates/{}/downloads",
+        get_field(&find_crate, |info| info.name.clone())
+    );
+    let crate_moreinfo = fetch_text(crate_url);
+    let moreinfo_table = crate_moreinfo.map(|state| state.and_then(|res| parse_downloads(res)));
+
     let card = dapp.card().visible(find_crate.map(|found| found.is_some()));
+
     // With a little helper from my friends...
     let picked_name = get_field(&find_crate, |info| info.name.clone());
     let picked_version = get_field(&find_crate, |info| info.version.clone());
@@ -125,6 +144,10 @@ fn app(dapp: &Dapp) {
             get_field(&find_crate, |info| format_compact(info.recent)),
         )
         .centered();
+    // Load more info on teh crate straight from crates.io
+    card.load_status(&moreinfo_table);
+    let moreinfo = card.expander("Raw data");
+    moreinfo.table(&moreinfo_table);
 
     header!("Crates.io");
     // Metrics figures
