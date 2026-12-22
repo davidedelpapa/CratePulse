@@ -1,5 +1,4 @@
 use dappr::prelude::*;
-use serde_json;
 
 /// How many characters of a description the leaderboard shows.
 const PREVIEW_CHARS: usize = 40;
@@ -117,10 +116,9 @@ fn app(dapp: &Dapp) {
     dapp.info(live!("Crate {} not found!", picked))
         .visible(crate_not_found);
 
-    let crate_url = live!(
-        "https://crates.io/api/v1/crates/{}/downloads",
-        get_field(&find_crate, |info| info.name.clone())
-    );
+    let crate_url = get_field(&find_crate, |info| {
+        format!("https://crates.io/api/v1/crates/{}/downloads", info.name)
+    });
     let crate_moreinfo = fetch_text(crate_url);
     let moreinfo_table = crate_moreinfo.map(|state| state.and_then(|res| parse_downloads(res)));
 
