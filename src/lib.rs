@@ -21,14 +21,21 @@ impl CrateInfo {
             recent: row.number("recent_downloads").unwrap_or(0.0),
             version: row
                 .text("version")
-                .map(|v| match v.char_indices().nth(11) {
-                    None => v.to_string(),
-                    Some((cut, _)) => format!("{}", v[..cut].trim_end()),
-                })
+                .map(|v| v.split('+').next().unwrap_or(v).to_string())
                 .unwrap_or_default(),
         }
     }
+    fn get_field<CrateInfo, R, F>(item: Signal<Option<CrateInfo>>, extractor: F) -> R
+    where
+        F: FnOnce(&CrateInfo) -> R,
+        R: Default,
+    {
+        item.map(|found| extractor(&found)).unwrap_or_default()
+    }
 }
+
+type OptSignalCrateInfo = Signal<Option<CrateInfo>>;
+/// generic field estraxxtor over type Signal<Option<CrateInfo>>
 
 /// Cut text at the preview size
 fn preview(text: &str) -> String {
@@ -80,12 +87,23 @@ fn app(dapp: &Dapp) {
         .placeholder("Select crate by name...")
         .suggest(&suggestions)
         .in_address("crate");
+    let picked = crate_name.value();
 
-    let find_crate: Signal<Option<CrateInfo>> = computed!(crate_name, table => {
-        table.filter(|row| {
-            row.text("name") == crate_name
-        })
+    let find_crate: Signal<Option<CrateInfo>> = computed!(picked, table => {
+        table
+            .rows()
+            .find(|row| row.text("name") == Some(picked.as_str()))
+            .map(|row| CrateInfo::from_row(&row))
     });
+    let card = dapp.card().visible(find_crate.map(|found| found.is_some()));
+    card.header(find_crate.map(|found| match found {
+        Some(info) => info.name.clone(),
+        None => String::new(),
+    }));
+    card.text(find_crate.map(|found| match found {
+        Some(info) => info.description.clone(),
+        None => String::new(),
+    }));
 
     // Metrics figures
     let count = table.map(|t| t.n_rows().to_string());
