@@ -1,78 +1,8 @@
 use dappr::prelude::*;
-
-/// How many characters of a description the leaderboard shows.
-const PREVIEW_CHARS: usize = 40;
-
-/// Info on each row of the leaderboard
-#[derive(Clone)]
-struct CrateInfo {
-    name: String,
-    description: String,
-    downloads: f64,
-    recent: f64,
-    version: String,
-}
-impl CrateInfo {
-    fn from_row(row: &Row) -> Self {
-        Self {
-            name: row.text("name").unwrap_or_default().to_string(),
-            description: row.text("description").unwrap_or_default().to_string(),
-            downloads: row.number("downloads").unwrap_or(0.0),
-            recent: row.number("recent_downloads").unwrap_or(0.0),
-            version: row
-                .text("version")
-                .map(|v| v.split('+').next().unwrap_or(v).to_string())
-                .unwrap_or_default(),
-        }
-    }
-}
-/// One field of the crate found, kept up to date; the default (an empty
-/// text) while there is none.
-fn get_field<R, F>(item: &Signal<Option<CrateInfo>>, extractor: F) -> Signal<R>
-where
-    F: Fn(&CrateInfo) -> R + 'static,
-    R: Default + Clone + 'static,
-{
-    item.map(move |found| found.as_ref().map(&extractor).unwrap_or_default())
-}
-
-/// Cut text at the preview size
-fn preview(text: &str) -> String {
-    match text.char_indices().nth(PREVIEW_CHARS) {
-        None => text.to_string(),
-        Some((cut, _)) => format!("{}…", text[..cut].trim_end()),
-    }
-}
-
-/// Compare crate-names written in different styles crate_name VS crate-name
-fn same_crate(a: &str, b: &str) -> bool {
-    a.trim().to_lowercase().replace('-', "_") == b.trim().to_lowercase().replace('-', "_")
-}
-
-/// The crate list as the leaderboard to show
-fn leaderboard(crates: &DTable) -> DTable {
-    crates
-        .with_column("description", |row| row.text("description").map(preview))
-        .select(&["name", "description", "downloads", "recent_downloads"])
-        .rename("recent_downloads", "last 90 days")
-}
-
-/// Sum aggregation for metrics
-fn column_total(t: &DTable, column: &str) -> String {
-    t.column(column)
-        .map(|c| format_compact(c.sum()))
-        .unwrap_or_default()
-}
-
-/// Json parser for info from crates.io
-fn parse_downloads(text: &str) -> Result<DTable, String> {
-    let json: serde_json::Value = serde_json::from_str(text).map_err(|e| e.to_string())?;
-    let versions =
-        DTable::from_json(&json["version_downloads"].to_string()).map_err(|e| e.to_string())?;
-    let extra_download = DTable::from_json(&json["meta"]["extra_downloads"].to_string())
-        .map_err(|e| e.to_string())?;
-    Ok(versions.append(&extra_download))
-}
+mod functions;
+use functions::{
+    CrateInfo, column_total, get_field, leaderboard, parse_downloads, same_crate, weekly,
+};
 
 #[dappr::main]
 fn app(dapp: &Dapp) {
@@ -121,6 +51,7 @@ fn app(dapp: &Dapp) {
     });
     let crate_moreinfo = fetch_text(crate_url);
     let moreinfo_table = crate_moreinfo.map(|state| state.and_then(|res| parse_downloads(res)));
+    let weeks = moreinfo_table.map(|state| state.map(weekly));
 
     let card = dapp.card().visible(find_crate.map(|found| found.is_some()));
 
@@ -145,8 +76,8 @@ fn app(dapp: &Dapp) {
     // Load more info on teh crate straight from crates.io
     card.load_status(&moreinfo_table);
     let moreinfo = card.expander("Raw data");
-    moreinfo.table(&moreinfo_table);
-
+    //moreinfo.table(&moreinfo_table);
+    moreinfo.table(&weeks);
     header!("Crates.io");
     // Metrics figures
     let count = table.map(|t| t.n_rows().to_string());

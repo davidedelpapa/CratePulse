@@ -1,0 +1,87 @@
+use dappr::prelude::*;
+
+/// How many characters of a description the leaderboard shows.
+const PREVIEW_CHARS: usize = 40;
+
+/// Info on each row of the leaderboard
+#[derive(Clone)]
+pub struct CrateInfo {
+    pub name: String,
+    pub description: String,
+    pub downloads: f64,
+    pub recent: f64,
+    pub version: String,
+}
+impl CrateInfo {
+    pub fn from_row(row: &Row) -> Self {
+        Self {
+            name: row.text("name").unwrap_or_default().to_string(),
+            description: row.text("description").unwrap_or_default().to_string(),
+            downloads: row.number("downloads").unwrap_or(0.0),
+            recent: row.number("recent_downloads").unwrap_or(0.0),
+            version: row
+                .text("version")
+                .map(|v| v.split('+').next().unwrap_or(v).to_string())
+                .unwrap_or_default(),
+        }
+    }
+}
+/// One field of the crate found, kept up to date; the default (an empty
+/// text) while there is none.
+pub fn get_field<R, F>(item: &Signal<Option<CrateInfo>>, extractor: F) -> Signal<R>
+where
+    F: Fn(&CrateInfo) -> R + 'static,
+    R: Default + Clone + 'static,
+{
+    item.map(move |found| found.as_ref().map(&extractor).unwrap_or_default())
+}
+
+/// Cut text at the preview size
+fn preview(text: &str) -> String {
+    match text.char_indices().nth(PREVIEW_CHARS) {
+        None => text.to_string(),
+        Some((cut, _)) => format!("{}…", text[..cut].trim_end()),
+    }
+}
+
+/// Compare crate-names written in different styles crate_name VS crate-name
+pub fn same_crate(a: &str, b: &str) -> bool {
+    a.trim().to_lowercase().replace('-', "_") == b.trim().to_lowercase().replace('-', "_")
+}
+
+/// The crate list as the leaderboard to show
+pub fn leaderboard(crates: &DTable) -> DTable {
+    crates
+        .with_column("description", |row| row.text("description").map(preview))
+        .select(&["name", "description", "downloads", "recent_downloads"])
+        .rename("recent_downloads", "last 90 days")
+}
+
+/// Sum aggregation for metrics
+pub fn column_total(t: &DTable, column: &str) -> String {
+    t.column(column)
+        .map(|c| format_compact(c.sum()))
+        .unwrap_or_default()
+}
+
+/// Json parser for info from crates.io
+pub fn parse_downloads(text: &str) -> Result<DTable, String> {
+    let json: serde_json::Value = serde_json::from_str(text).map_err(|e| e.to_string())?;
+    let versions =
+        DTable::from_json(&json["version_downloads"].to_string()).map_err(|e| e.to_string())?;
+    let extra_download = DTable::from_json(&json["meta"]["extra_downloads"].to_string())
+        .map_err(|e| e.to_string())?;
+    Ok(versions.append(&extra_download))
+}
+
+pub fn weekly(downloads: &DTable) -> DTable {
+    let d = downloads
+        .group_by("date")
+        .sum("downloads")
+        .dates_to("date", Period::Week);
+    d.group_by("date")
+        .agg([Agg::sum("downloads"), Agg::count().named("days")])
+        .filter(|row| row.text("days").map(|d| d.parse::<f32>()) == Some(Ok(7.0)))
+        .sort_by("date", false)
+        .with_window("growth", Window::pct_change("downloads"))
+}
