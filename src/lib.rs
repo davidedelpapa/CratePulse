@@ -119,7 +119,7 @@ fn app(dapp: &Dapp) {
     versions.load_status(&versions_table);
     versions
         .table(&versions_table)
-        .format("download", Format::Compact)
+        .format("downloads", Format::Compact)
         .max_rows(10);
     // ------------------------------ End Card ------------------------------
 

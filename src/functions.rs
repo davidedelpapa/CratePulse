@@ -98,12 +98,11 @@ pub fn latest_info(weeks: &Loadable<DTable>, column: &str) -> f64 {
 /// Json parser for info from crates.io, for versions
 pub fn parse_versions(text: &str) -> Result<DTable, String> {
     let json: serde_json::Value = serde_json::from_str(text).map_err(|e| e.to_string())?;
-    let versions =
-        DTable::from_json(&json["version_downloads"].to_string()).map_err(|e| e.to_string())?;
+    let versions = DTable::from_json(&json["versions"].to_string()).map_err(|e| e.to_string())?;
     Ok(versions
         .select(&["num", "created_at", "downloads", "rust_version"])
         .dates_to("created_at", Period::Day)
         .rename("num", "Version")
-        .rename("created_at", "Creation")
+        .rename("created_at", "Published")
         .rename("rust_version", "Rust Version"))
 }
