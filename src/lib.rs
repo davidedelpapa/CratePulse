@@ -85,6 +85,13 @@ fn app(dapp: &Dapp) {
         )
         .centered()
         .visible(weeks.map(|w| w.ready().is_some()));
+
+    // Growth line-chart
+    card.area_chart(&weeks, "date", "downloads")
+        .title("Downloads per week")
+        .height(260)
+        .visible(weeks.map(|w| w.ready().is_some()));
+
     // Load more info on teh crate straight from crates.io
     card.load_status(&moreinfo_table);
     let moreinfo = card.expander("Weekly figures");
