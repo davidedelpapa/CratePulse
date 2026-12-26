@@ -81,7 +81,16 @@ pub fn weekly(downloads: &DTable) -> DTable {
         .dates_to("date", Period::Week);
     d.group_by("date")
         .agg([Agg::sum("downloads"), Agg::count().named("days")])
-        .filter(|row| row.text("days").map(|d| d.parse::<f32>()) == Some(Ok(7.0)))
+        .filter(|row| row.number("days") == Some(7.0))
         .sort_by("date", false)
         .with_window("growth", Window::pct_change("downloads"))
+        .select(&["date", "downloads", "growth"])
+}
+
+pub fn latest_info(weeks: &Loadable<DTable>, column: &str) -> f64 {
+    weeks
+        .ready()
+        .and_then(|t| t.rows().last())
+        .and_then(|row| row.number(column))
+        .unwrap_or(0.0)
 }

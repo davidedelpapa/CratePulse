@@ -1,7 +1,8 @@
 use dappr::prelude::*;
 mod functions;
 use functions::{
-    CrateInfo, column_total, get_field, leaderboard, parse_downloads, same_crate, weekly,
+    CrateInfo, column_total, get_field, latest_info, leaderboard, parse_downloads, same_crate,
+    weekly,
 };
 
 #[dappr::main]
@@ -60,24 +61,35 @@ fn app(dapp: &Dapp) {
     let picked_version = get_field(&find_crate, |info| info.version.clone());
     card.header(live!("{} ({})", picked_name, picked_version));
     card.text(get_field(&find_crate, |info| info.description.clone()));
-    let [card_left, card_right] = card.columns();
+    let [card_left, card_center, card_right] = card.columns();
     card_left
         .metric(
             "Downloads",
             get_field(&find_crate, |info| format_compact(info.downloads)),
         )
         .centered();
-    card_right
+    card_center
         .metric(
             "Last 90 Days",
             get_field(&find_crate, |info| format_compact(info.recent)),
+        )
+        .centered();
+    card_right
+        .metric("Last full week", latest_info(&weeks.get(), "downloads"))
+        .delta(
+            latest_info(&weeks.get(), "growth") * 100.0,
+            "% vs the week before",
         )
         .centered();
     // Load more info on teh crate straight from crates.io
     card.load_status(&moreinfo_table);
     let moreinfo = card.expander("Raw data");
     //moreinfo.table(&moreinfo_table);
-    moreinfo.table(&weeks);
+    moreinfo
+        .table(&weeks)
+        .format("downloads", Format::Compact)
+        .format("growth", Format::Percent(1));
+
     header!("Crates.io");
     // Metrics figures
     let count = table.map(|t| t.n_rows().to_string());
