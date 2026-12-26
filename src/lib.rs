@@ -141,17 +141,27 @@ fn app(dapp: &Dapp) {
             .zip(&slot)
             .map(|(table, slot)| table.append(&slot.ready_or_default()));
     }
-    let chart_title =
-        compare.header(compared.map(|names| format!("Crates comapred: {}", names.join(", "))));
+    let chart_title = compare.header(compared.map(|names| {
+        format!(
+            "Crates compared: {}",
+            names.iter().take(4).cloned().collect::<Vec<_>>().join(", ")
+        )
+    }));
     chart_title.visible(all.map(|t| t.n_rows() > 0)).centered();
     let compare_chart = compare
         .line_chart(&all, "date", "downloads")
         .series_by("crate")
         .visible(all.map(|t| t.n_rows() > 0));
-    //compare_chart.add_class("no-chart-data");
+    compare_chart.add_class("no-chart-data");
 
-    let compare_moreinfo = compare.expander("Compariosn data");
-    //compare_moreinfo.table(&all).format(column, format)
+    let compare_moreinfo = compare.expander("Comparison data");
+    let side_by_side = all.map(|t| {
+        t.with_column("downloads", |row| {
+            row.number("downloads").map(format_compact)
+        })
+        .pivot("date", "crate", "downloads")
+    });
+    compare_moreinfo.table(&side_by_side);
     // ------------------------------ End Comparison ------------------------------
 
     header!("Crates.io");
