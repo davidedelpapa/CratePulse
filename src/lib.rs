@@ -129,9 +129,10 @@ fn app(dapp: &Dapp) {
         .max_rows(10);
     // ------------------------------ End Card ------------------------------
 
+    // ------------------------------ Comparison ------------------------------
     let compare = dapp
         .section()
-        .visible(compared.map(|names| !names.is_empty()));
+        .visible(compared.map(|names| names.len() > 1));
     let mut all = Signal::new(DTable::new());
     for place in 0..4 {
         let slot = compare_slot(&compared, place);
@@ -140,6 +141,18 @@ fn app(dapp: &Dapp) {
             .zip(&slot)
             .map(|(table, slot)| table.append(&slot.ready_or_default()));
     }
+    let chart_title =
+        compare.header(compared.map(|names| format!("Crates comapred: {}", names.join(", "))));
+    chart_title.visible(all.map(|t| t.n_rows() > 0)).centered();
+    let compare_chart = compare
+        .line_chart(&all, "date", "downloads")
+        .series_by("crate")
+        .visible(all.map(|t| t.n_rows() > 0));
+    //compare_chart.add_class("no-chart-data");
+
+    let compare_moreinfo = compare.expander("Compariosn data");
+    //compare_moreinfo.table(&all).format(column, format)
+    // ------------------------------ End Comparison ------------------------------
 
     header!("Crates.io");
     // Metrics figures

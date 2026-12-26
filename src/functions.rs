@@ -121,6 +121,8 @@ pub fn only_changes(source: &Signal<String>) -> Signal<String> {
     output
 }
 
+/// get a vector with crate names and the position in that vector,
+/// and returns a loded tsble of information on tht crate
 pub fn compare_slot(picked: &Signal<Vec<String>>, place: usize) -> Signal<Loadable<DTable>> {
     let name = picked.map(move |names| names.get(place).cloned().unwrap_or_default());
     let name = only_changes(&name);
@@ -128,13 +130,12 @@ pub fn compare_slot(picked: &Signal<Vec<String>>, place: usize) -> Signal<Loadab
         if n.is_empty() {
             String::new()
         } else {
-            n.clone()
+            format!("https://crates.io/api/v1/crates/{}/downloads", n)
         }
     });
     let raw_data = fetch_text(url);
     let raw_table = raw_data.map(|state| state.and_then(|res| parse_downloads(res)));
-    let weekly_table = raw_table.map(move |state| {
+    raw_table.map(move |state| {
         state.map(|downloads| weekly(downloads).with_column("crate", |_| name.get()))
-    });
-    weekly_table
+    })
 }
