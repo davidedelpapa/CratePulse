@@ -1,8 +1,8 @@
 use dappr::prelude::*;
 mod functions;
 use functions::{
-    CrateInfo, column_total, get_field, latest_info, leaderboard, parse_downloads, parse_versions,
-    same_crate, weekly,
+    CrateInfo, column_total, compare_slot, get_field, latest_info, leaderboard, parse_downloads,
+    parse_versions, same_crate, weekly,
 };
 
 #[dappr::main]
@@ -33,6 +33,12 @@ fn app(dapp: &Dapp) {
         .suggest(&suggestions)
         .in_address("crate");
     let picked = crate_name.value();
+
+    let compared = sidebar
+        .multiselect("Compare (up to 4)", &suggestions)
+        .placeholder("Add a crate...")
+        .in_address("compare")
+        .value();
 
     let find_crate: Signal<Option<CrateInfo>> = computed!(picked, table => {
         table
@@ -122,6 +128,18 @@ fn app(dapp: &Dapp) {
         .format("downloads", Format::Compact)
         .max_rows(10);
     // ------------------------------ End Card ------------------------------
+
+    let compare = dapp
+        .section()
+        .visible(compared.map(|names| !names.is_empty()));
+    let mut all = Signal::new(DTable::new());
+    for place in 0..4 {
+        let slot = compare_slot(&compared, place);
+        compare.load_status(&slot);
+        all = all
+            .zip(&slot)
+            .map(|(table, slot)| table.append(&slot.ready_or_default()));
+    }
 
     header!("Crates.io");
     // Metrics figures

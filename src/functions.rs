@@ -106,3 +106,35 @@ pub fn parse_versions(text: &str) -> Result<DTable, String> {
         .rename("created_at", "Published")
         .rename("rust_version", "Rust Version"))
 }
+
+/// Follows `source`, but only when its value really changes.
+pub fn only_changes(source: &Signal<String>) -> Signal<String> {
+    let output = Signal::new(source.get());
+    let target = output.downgrade();
+    output.keep(source.subscribe(move |new| {
+        if let Some(output) = target.upgrade()
+            && output.get() != *new
+        {
+            output.set(new.clone());
+        }
+    }));
+    output
+}
+
+pub fn compare_slot(picked: &Signal<Vec<String>>, place: usize) -> Signal<Loadable<DTable>> {
+    let name = picked.map(move |names| names.get(place).cloned().unwrap_or_default());
+    let name = only_changes(&name);
+    let url = name.map(|n| {
+        if n.is_empty() {
+            String::new()
+        } else {
+            n.clone()
+        }
+    });
+    let raw_data = fetch_text(url);
+    let raw_table = raw_data.map(|state| state.and_then(|res| parse_downloads(res)));
+    let weekly_table = raw_table.map(move |state| {
+        state.map(|downloads| weekly(downloads).with_column("crate", |_| name.get()))
+    });
+    weekly_table
+}
