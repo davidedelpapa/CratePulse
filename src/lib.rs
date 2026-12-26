@@ -75,16 +75,19 @@ fn app(dapp: &Dapp) {
         )
         .centered();
     card_right
-        .metric("Last full week", latest_info(&weeks.get(), "downloads"))
+        .metric(
+            "Last full week",
+            weeks.map(|w| format_compact(latest_info(w, "downloads"))),
+        )
         .delta(
-            latest_info(&weeks.get(), "growth") * 100.0,
+            weeks.map(|w| latest_info(w, "growth") * 100.0),
             "% vs the week before",
         )
-        .centered();
+        .centered()
+        .visible(weeks.map(|w| w.ready().is_some()));
     // Load more info on teh crate straight from crates.io
     card.load_status(&moreinfo_table);
-    let moreinfo = card.expander("Raw data");
-    //moreinfo.table(&moreinfo_table);
+    let moreinfo = card.expander("Weekly figures");
     moreinfo
         .table(&weeks)
         .format("downloads", Format::Compact)
