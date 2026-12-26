@@ -1,8 +1,8 @@
 use dappr::prelude::*;
 mod functions;
 use functions::{
-    CrateInfo, column_total, get_field, latest_info, leaderboard, parse_downloads, same_crate,
-    weekly,
+    CrateInfo, column_total, get_field, latest_info, leaderboard, parse_downloads, parse_versions,
+    same_crate, weekly,
 };
 
 #[dappr::main]
@@ -50,10 +50,14 @@ fn app(dapp: &Dapp) {
     let crate_url = get_field(&find_crate, |info| {
         format!("https://crates.io/api/v1/crates/{}/downloads", info.name)
     });
+    let versions_url = get_field(&find_crate, |info| {
+        format!("https://crates.io/api/v1/crates/{}/versions", info.name)
+    });
     let crate_moreinfo = fetch_text(crate_url);
     let moreinfo_table = crate_moreinfo.map(|state| state.and_then(|res| parse_downloads(res)));
     let weeks = moreinfo_table.map(|state| state.map(weekly));
 
+    // ------------------------------ Card ------------------------------
     let card = dapp.card().visible(find_crate.map(|found| found.is_some()));
 
     // With a little helper from my friends...
@@ -61,20 +65,24 @@ fn app(dapp: &Dapp) {
     let picked_version = get_field(&find_crate, |info| info.version.clone());
     card.header(live!("{} ({})", picked_name, picked_version));
     card.text(get_field(&find_crate, |info| info.description.clone()));
-    let [card_left, card_center, card_right] = card.columns();
-    card_left
+
+    let [overview, downloads, versions] =
+        card.tabs_in_address("tab", ["Overview", "Downloads", "Versions"]);
+
+    let [overview_left, overview_center, overview_right] = overview.columns();
+    overview_left
         .metric(
             "Downloads",
             get_field(&find_crate, |info| format_compact(info.downloads)),
         )
         .centered();
-    card_center
+    overview_center
         .metric(
             "Last 90 Days",
             get_field(&find_crate, |info| format_compact(info.recent)),
         )
         .centered();
-    card_right
+    overview_right
         .metric(
             "Last full week",
             weeks.map(|w| format_compact(latest_info(w, "downloads"))),
@@ -86,19 +94,34 @@ fn app(dapp: &Dapp) {
         .centered()
         .visible(weeks.map(|w| w.ready().is_some()));
 
-    // Growth line-chart
-    card.area_chart(&weeks, "date", "downloads")
+    // Growth area-chart
+    let growth_chart = downloads
+        .area_chart(&weeks, "date", "downloads")
         .title("Downloads per week")
         .height(260)
         .visible(weeks.map(|w| w.ready().is_some()));
-
+    growth_chart.add_class("no-chart-data");
     // Load more info on teh crate straight from crates.io
-    card.load_status(&moreinfo_table);
-    let moreinfo = card.expander("Weekly figures");
+    downloads.load_status(&moreinfo_table);
+    let moreinfo = downloads.expander("Weekly figures");
     moreinfo
         .table(&weeks)
         .format("downloads", Format::Compact)
         .format("growth", Format::Percent(1));
+
+    let opened = versions.shown();
+    let versions_url = computed!(versions_url, opened => {
+        if opened {versions_url.clone()} else {String::new()}
+    });
+    let crate_versions = fetch_text(versions_url);
+    let versions_table = crate_versions.map(|state| state.and_then(|res| parse_versions(res)));
+
+    versions.load_status(&versions_table);
+    versions
+        .table(&versions_table)
+        .format("download", Format::Compact)
+        .max_rows(10);
+    // ------------------------------ End Card ------------------------------
 
     header!("Crates.io");
     // Metrics figures
