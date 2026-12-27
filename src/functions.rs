@@ -75,7 +75,12 @@ pub fn parse_downloads(text: &str) -> Result<DTable, String> {
 }
 
 pub fn weekly(downloads: &DTable) -> DTable {
+    let today = downloads
+        .rows()
+        .filter_map(|row| row.text("date").map(String::from))
+        .max();
     let d = downloads
+        .filter(|row| row.text("date") != today.as_deref())
         .group_by("date")
         .sum("downloads")
         .dates_to("date", Period::Week);
@@ -139,4 +144,9 @@ pub fn compare_slot(picked: &Signal<Vec<String>>, place: usize) -> Signal<Loadab
     raw_table.map(move |state| {
         state.map(|downloads| weekly(downloads).with_column("crate", |_| name.get()))
     })
+}
+
+/// Opens the specified link
+pub fn open_link(url_signal: Signal<String>) {
+    //todo
 }

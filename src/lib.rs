@@ -1,8 +1,8 @@
-use dappr::prelude::*;
+use dappr::{prelude::*, web_sys::js_sys::Intl::UseGrouping::False};
 mod functions;
 use functions::{
-    CrateInfo, column_total, compare_slot, get_field, latest_info, leaderboard, parse_downloads,
-    parse_versions, same_crate, weekly,
+    CrateInfo, column_total, compare_slot, get_field, latest_info, leaderboard, open_link,
+    parse_downloads, parse_versions, same_crate, weekly,
 };
 
 #[dappr::main]
@@ -20,6 +20,8 @@ fn app(dapp: &Dapp) {
 
     let sidebar = dapp.sidebar();
 
+    let comparison_switch = sidebar.switch("Compare multiple crates", false);
+
     // Suggestion names
     let suggestions: Signal<Vec<String>> = table.map(|t| {
         t.rows()
@@ -31,11 +33,13 @@ fn app(dapp: &Dapp) {
         .text_input("Crate")
         .placeholder("Select crate by name...")
         .suggest(&suggestions)
-        .in_address("crate");
+        .in_address("crate")
+        .visible(comparison_switch.value().map(|val| val == &false));
     let picked = crate_name.value();
 
     let compared = sidebar
         .multiselect("Compare (up to 4)", &suggestions)
+        .visible(comparison_switch.value())
         .placeholder("Add a crate...")
         .in_address("compare")
         .value();
@@ -124,8 +128,16 @@ fn app(dapp: &Dapp) {
     versions.load_status(&versions_table);
     versions
         .table(&versions_table)
-        .format("downloads", Format::Compact)
+        .format("Downloads", Format::Compact)
         .max_rows(10);
+
+    let card_footer = card.section();
+    let crate_link = get_field(&find_crate, |info| {
+        format!("https://crates.io/{}", info.name)
+    });
+    card_footer
+        .button("Open in Crates.io")
+        .pressed(move || open_link(crate_link.clone()));
     // ------------------------------ End Card ------------------------------
 
     // ------------------------------ Comparison ------------------------------
