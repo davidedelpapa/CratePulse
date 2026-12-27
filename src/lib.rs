@@ -1,8 +1,8 @@
-use dappr::{prelude::*, web_sys::js_sys::Intl::UseGrouping::False};
+use dappr::prelude::*;
 mod functions;
 use functions::{
-    CrateInfo, column_total, compare_slot, get_field, latest_info, leaderboard, open_link,
-    parse_downloads, parse_versions, same_crate, weekly,
+    CrateInfo, column_total, compare_slot, copy, get_field, latest_info, leaderboard,
+    parse_downloads, parse_versions, pill, same_crate, weekly,
 };
 
 #[dappr::main]
@@ -20,7 +20,10 @@ fn app(dapp: &Dapp) {
 
     let sidebar = dapp.sidebar();
 
-    let comparison_switch = sidebar.switch("Compare multiple crates", false);
+    let comparison_switch = sidebar
+        .switch("Compare multiple crates", false)
+        .in_address("multi");
+    let comparing = comparison_switch.value();
 
     // Suggestion names
     let suggestions: Signal<Vec<String>> = table.map(|t| {
@@ -51,8 +54,8 @@ fn app(dapp: &Dapp) {
             .map(|row| CrateInfo::from_row(&row))
     });
     // If not found, we will notice it to the user
-    let crate_not_found: Signal<bool> = computed!(picked, table, find_crate =>{
-        table.n_rows()>0 && !picked.trim().is_empty() && find_crate.is_none()
+    let crate_not_found: Signal<bool> = computed!(picked, table, find_crate, comparing =>{
+        table.n_rows()>0 && !picked.trim().is_empty() && find_crate.is_none() && !comparing
     });
     dapp.info(live!("Crate {} not found!", picked))
         .visible(crate_not_found);
@@ -68,7 +71,9 @@ fn app(dapp: &Dapp) {
     let weeks = moreinfo_table.map(|state| state.map(weekly));
 
     // ------------------------------ Card ------------------------------
-    let card = dapp.card().visible(find_crate.map(|found| found.is_some()));
+    let card = dapp.card().visible(computed!(find_crate, comparing => {
+        find_crate.is_some() && !comparing
+    }));
 
     // With a little helper from my friends...
     let picked_name = get_field(&find_crate, |info| info.name.clone());
@@ -132,18 +137,25 @@ fn app(dapp: &Dapp) {
         .max_rows(10);
 
     let card_footer = card.section();
-    let crate_link = get_field(&find_crate, |info| {
-        format!("https://crates.io/{}", info.name)
-    });
-    card_footer
-        .button("Open in Crates.io")
-        .pressed(move || open_link(crate_link.clone()));
+    card_footer.markdown(get_field(&find_crate, |info| {
+        format!(
+            "[Open in crates.io](https://crates.io/crates/{})",
+            info.name
+        )
+    }));
+    let pill_code = get_field(&find_crate, |info| pill(&info.name));
+    let pill_box = card.expander("Get a pill for your README");
+    pill_box.markdown(&pill_code); // the pill itself
+    pill_box.markdown(pill_code.map(|code| format!("```markdown\n{code}\n```")));
+    pill_box
+        .button("Copy")
+        .pressed(move || copy(&pill_code.get()));
     // ------------------------------ End Card ------------------------------
 
     // ------------------------------ Comparison ------------------------------
-    let compare = dapp
-        .section()
-        .visible(compared.map(|names| names.len() > 1));
+    let compare = dapp.section().visible(computed!(compared, comparing => {
+        compared.len() > 1 && comparing
+    }));
     let mut all = Signal::new(DTable::new());
     for place in 0..4 {
         let slot = compare_slot(&compared, place);
@@ -167,11 +179,11 @@ fn app(dapp: &Dapp) {
 
     let compare_moreinfo = compare.expander("Comparison data");
     let side_by_side = all.map(|t| {
-        t.with_column("Downloads", |row| {
-            row.number("Downloads").map(format_compact)
+        t.with_column("downloads", |row| {
+            row.number("downloads").map(format_compact)
         })
         .rename("date", "Date")
-        .pivot("Date", "crate", "Downloads")
+        .pivot("Date", "crate", "downloads")
     });
     compare_moreinfo.table(&side_by_side);
     // ------------------------------ End Comparison ------------------------------

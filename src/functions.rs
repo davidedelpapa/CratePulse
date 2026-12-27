@@ -146,7 +146,15 @@ pub fn compare_slot(picked: &Signal<Vec<String>>, place: usize) -> Signal<Loadab
     })
 }
 
-/// Opens the specified link
-pub fn open_link(url_signal: Signal<String>) {
-    //todo
+/// The Markdown of a pill that links to the crate's page on Crate Pulse
+pub fn pill(name: &str) -> String {
+    let site = "https://davidedelpapa.github.io/CratePulse/";
+    format!("[![Crate Pulse]({site}pill.svg)]({site}?crate={name})")
+}
+
+/// Puts `text` in the clipboard
+pub fn copy(text: &str) {
+    if let Some(window) = web_sys::window() {
+        let _ = window.navigator().clipboard().write_text(text);
+    }
 }
