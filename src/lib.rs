@@ -1,8 +1,8 @@
 use dappr::prelude::*;
 mod functions;
 use functions::{
-    CrateInfo, column_total, compare_slot, copy, get_field, latest_info, leaderboard,
-    parse_downloads, parse_versions, pill, same_crate, weekly,
+    CrateInfo, column_total, compare_slot, copy, delayed, get_field, is_crate_name, latest_info,
+    leaderboard, only_changes, parse_downloads, parse_versions, pill, same_crate, weekly,
 };
 
 #[dappr::main]
@@ -40,30 +40,45 @@ fn app(dapp: &Dapp) {
         .visible(comparison_switch.value().map(|val| val == &false));
     let picked = crate_name.value();
 
-    let compared = sidebar
+    let compare_box = sidebar
         .multiselect("Compare (up to 4)", &suggestions)
         .visible(comparison_switch.value())
         .placeholder("Add a crate...")
-        .in_address("compare")
-        .value();
+        .in_address("compare");
+    let compared = compare_box.value();
 
-    let find_crate: Signal<Option<CrateInfo>> = computed!(picked, table => {
+    let in_list: Signal<Option<CrateInfo>> = computed!(picked, table => {
         table
             .rows()
             .find(|row| same_crate(row.text("name").unwrap_or_default(), picked.as_str()))
             .map(|row| CrateInfo::from_row(&row))
     });
     // If not found, we will notice it to the user
-    let crate_not_found: Signal<bool> = computed!(picked, table, find_crate, comparing =>{
-        table.n_rows()>0 && !picked.trim().is_empty() && find_crate.is_none() && !comparing
+    let rested = delayed(&picked, 500);
+    let lookup_url = computed!(picked, rested, table, in_list => {
+        let ask = table.n_rows() > 0 && in_list.is_none() && picked == rested;
+        if ask && is_crate_name(picked.trim()) {
+            format!("https://crates.io/api/v1/crates/{}?include=downloads", picked.trim())
+        } else {
+            String::new()
+        }
+    });
+    let lookup = fetch_text(only_changes(&lookup_url))
+        .map(|state| state.and_then(|text| CrateInfo::from_json(text)));
+
+    let find_crate: Signal<Option<CrateInfo>> = computed!(in_list, lookup => {
+        in_list.clone().or(lookup.ready().cloned())
+    });
+    let crate_not_found: Signal<bool> = computed!(lookup, comparing => {
+        lookup.error().is_some() && !comparing
     });
     dapp.info(live!("Crate {} not found!", picked))
         .visible(crate_not_found);
 
-    let crate_url = get_field(&find_crate, |info| {
+    let crate_url = get_field(&in_list, |info| {
         format!("https://crates.io/api/v1/crates/{}/downloads", info.name)
     });
-    let versions_url = get_field(&find_crate, |info| {
+    let versions_url = get_field(&in_list, |info| {
         format!("https://crates.io/api/v1/crates/{}/versions", info.name)
     });
     let crate_moreinfo = fetch_text(crate_url);
@@ -71,15 +86,15 @@ fn app(dapp: &Dapp) {
     let weeks = moreinfo_table.map(|state| state.map(weekly));
 
     // ------------------------------ Card ------------------------------
-    let card = dapp.card().visible(computed!(find_crate, comparing => {
-        find_crate.is_some() && !comparing
+    let card = dapp.card().visible(computed!(in_list, comparing => {
+        in_list.is_some() && !comparing
     }));
 
     // With a little helper from my friends...
-    let picked_name = get_field(&find_crate, |info| info.name.clone());
-    let picked_version = get_field(&find_crate, |info| info.version.clone());
+    let picked_name = get_field(&in_list, |info| info.name.clone());
+    let picked_version = get_field(&in_list, |info| info.version.clone());
     card.header(live!("{} ({})", picked_name, picked_version));
-    card.text(get_field(&find_crate, |info| info.description.clone()));
+    card.text(get_field(&in_list, |info| info.description.clone()));
 
     let [overview, downloads, versions] =
         card.tabs_in_address("tab", ["Overview", "Downloads", "Versions"]);
@@ -88,13 +103,13 @@ fn app(dapp: &Dapp) {
     overview_left
         .metric(
             "Downloads",
-            get_field(&find_crate, |info| format_compact(info.downloads)),
+            get_field(&in_list, |info| format_compact(info.downloads)),
         )
         .centered();
     overview_center
         .metric(
             "Last 90 Days",
-            get_field(&find_crate, |info| format_compact(info.recent)),
+            get_field(&in_list, |info| format_compact(info.recent)),
         )
         .centered();
     overview_right
@@ -137,19 +152,25 @@ fn app(dapp: &Dapp) {
         .max_rows(10);
 
     let card_footer = card.section();
-    card_footer.markdown(get_field(&find_crate, |info| {
+    card_footer.markdown(get_field(&in_list, |info| {
         format!(
             "[Open in crates.io](https://crates.io/crates/{})",
             info.name
         )
     }));
-    let pill_code = get_field(&find_crate, |info| pill(&info.name));
+    let pill_code = get_field(&in_list, |info| pill(&info.name));
     let pill_box = card.expander("Get a pill for your README");
     pill_box.markdown(&pill_code); // the pill itself
     pill_box.markdown(pill_code.map(|code| format!("```markdown\n{code}\n```")));
-    pill_box
-        .button("Copy")
-        .pressed(move || copy(&pill_code.get()));
+
+    let label = Signal::new("Copy".to_string());
+    let copy_button = pill_box.button("");
+    copy_button.bind_text(&label);
+    copy_button.pressed(move || {
+        copy(&pill_code.get());
+        label.set("Copied!".to_string());
+        label.set_after_delay("Copy".to_string(), 2000);
+    });
     // ------------------------------ End Card ------------------------------
 
     // ------------------------------ Comparison ------------------------------
@@ -211,6 +232,15 @@ fn app(dapp: &Dapp) {
         .format("last 90 days", Format::Compact);
 
     board.row_clicked(move |row| {
-        crate_name.set(row.text("name").unwrap_or_default());
+        let name = row.text("name").unwrap_or_default().to_string();
+        if comparison_switch.get() {
+            let mut names = compare_box.get();
+            if names.len() < 4 && !names.contains(&name) {
+                names.push(name);
+                compare_box.set(names);
+            }
+        } else {
+            crate_name.set(name);
+        }
     });
 }

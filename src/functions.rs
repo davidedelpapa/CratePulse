@@ -25,6 +25,25 @@ impl CrateInfo {
                 .unwrap_or_default(),
         }
     }
+
+    /// Reads the answer of crates.io about one crate
+    pub fn from_json(text: &str) -> Result<Self, String> {
+        let json: serde_json::Value = serde_json::from_str(text).map_err(|e| e.to_string())?;
+        let info = &json["crate"];
+        let words = |key: &str| info[key].as_str().unwrap_or_default().to_string();
+        let number = |key: &str| info[key].as_f64().unwrap_or_default();
+        Ok(CrateInfo {
+            name: words("name"),
+            description: words("description"),
+            downloads: number("downloads"),
+            recent: number("recent_downloads"),
+            version: info["version"]
+                .as_str()
+                .map(|v| v.split('+').next().unwrap_or(v).to_string())
+                .unwrap_or_default()
+                .to_string(),
+        })
+    }
 }
 /// One field of the crate found, kept up to date; the default (an empty
 /// text) while there is none.
@@ -157,4 +176,24 @@ pub fn copy(text: &str) {
     if let Some(window) = web_sys::window() {
         let _ = window.navigator().clipboard().write_text(text);
     }
+}
+
+/// Follows `source`, but `ms` milliseconds late
+pub fn delayed(source: &Signal<String>, ms: u32) -> Signal<String> {
+    let output = Signal::new(source.get());
+    let target = output.downgrade();
+    output.keep(source.subscribe(move |new| {
+        if let Some(output) = target.upgrade() {
+            output.set_after_delay(new.clone(), ms);
+        }
+    }));
+    output
+}
+
+/// Whether `name` could be a crate's name
+pub fn is_crate_name(name: &str) -> bool {
+    !name.is_empty()
+        && name
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
 }
