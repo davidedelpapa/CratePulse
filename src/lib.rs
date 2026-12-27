@@ -121,7 +121,6 @@ fn app(dapp: &Dapp) {
     });
     let crate_versions = fetch_text(versions_url);
     let versions_table = crate_versions.map(|state| state.and_then(|res| parse_versions(res)));
-
     versions.load_status(&versions_table);
     versions
         .table(&versions_table)
@@ -156,10 +155,11 @@ fn app(dapp: &Dapp) {
 
     let compare_moreinfo = compare.expander("Comparison data");
     let side_by_side = all.map(|t| {
-        t.with_column("downloads", |row| {
-            row.number("downloads").map(format_compact)
+        t.with_column("Downloads", |row| {
+            row.number("Downloads").map(format_compact)
         })
-        .pivot("date", "crate", "downloads")
+        .rename("date", "Date")
+        .pivot("Date", "crate", "Downloads")
     });
     compare_moreinfo.table(&side_by_side);
     // ------------------------------ End Comparison ------------------------------

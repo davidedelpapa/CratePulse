@@ -104,7 +104,8 @@ pub fn parse_versions(text: &str) -> Result<DTable, String> {
         .dates_to("created_at", Period::Day)
         .rename("num", "Version")
         .rename("created_at", "Published")
-        .rename("rust_version", "Rust Version"))
+        .rename("rust_version", "Rust Version")
+        .rename("downloads", "Downloads"))
 }
 
 /// Follows `source`, but only when its value really changes.

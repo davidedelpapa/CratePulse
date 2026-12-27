@@ -3,12 +3,13 @@
     <head>
         <meta charset="UTF-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <meta name="description" content="App to show the pulse of Crates.io">
         <title>Crate Pulse</title>
         <link data-trunk rel="rust" />
         <link data-trunk rel="copy-dir" href="data" />
         <style>
             body > footer {
-                grid-column: 1 / -1;
+                grid-column: 2;
                 color: var(--pico-muted-color);
             }
             .no-chart-data .dappr-chart-data {
@@ -18,6 +19,6 @@
     </head>
     <body>
         <main id="dapp" class="container"></main>
-        <footer class="container">Built with ❤️ with Dappr. Data from Crates.io</footer>
+        <footer class="container">Built with ❤️ and <a href="https://github.com/davidedelpapa/dappr">Dappr</a>. Data from <a href="https://crates.io/">Crates.io</a></footer>
     </body>
 </html>
