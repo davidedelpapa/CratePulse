@@ -75,10 +75,10 @@ fn app(dapp: &Dapp) {
     dapp.info(live!("Crate {} not found!", picked))
         .visible(crate_not_found);
 
-    let crate_url = get_field(&in_list, |info| {
+    let crate_url = get_field(&find_crate, |info| {
         format!("https://crates.io/api/v1/crates/{}/downloads", info.name)
     });
-    let versions_url = get_field(&in_list, |info| {
+    let versions_url = get_field(&find_crate, |info| {
         format!("https://crates.io/api/v1/crates/{}/versions", info.name)
     });
     let crate_moreinfo = fetch_text(crate_url);
@@ -86,15 +86,15 @@ fn app(dapp: &Dapp) {
     let weeks = moreinfo_table.map(|state| state.map(weekly));
 
     // ------------------------------ Card ------------------------------
-    let card = dapp.card().visible(computed!(in_list, comparing => {
-        in_list.is_some() && !comparing
+    let card = dapp.card().visible(computed!(find_crate, comparing => {
+        find_crate.is_some() && !comparing
     }));
 
     // With a little helper from my friends...
-    let picked_name = get_field(&in_list, |info| info.name.clone());
-    let picked_version = get_field(&in_list, |info| info.version.clone());
+    let picked_name = get_field(&find_crate, |info| info.name.clone());
+    let picked_version = get_field(&find_crate, |info| info.version.clone());
     card.header(live!("{} ({})", picked_name, picked_version));
-    card.text(get_field(&in_list, |info| info.description.clone()));
+    card.text(get_field(&find_crate, |info| info.description.clone()));
 
     let [overview, downloads, versions] =
         card.tabs_in_address("tab", ["Overview", "Downloads", "Versions"]);
@@ -103,13 +103,13 @@ fn app(dapp: &Dapp) {
     overview_left
         .metric(
             "Downloads",
-            get_field(&in_list, |info| format_compact(info.downloads)),
+            get_field(&find_crate, |info| format_compact(info.downloads)),
         )
         .centered();
     overview_center
         .metric(
             "Last 90 Days",
-            get_field(&in_list, |info| format_compact(info.recent)),
+            get_field(&find_crate, |info| format_compact(info.recent)),
         )
         .centered();
     overview_right
@@ -152,13 +152,13 @@ fn app(dapp: &Dapp) {
         .max_rows(10);
 
     let card_footer = card.section();
-    card_footer.markdown(get_field(&in_list, |info| {
+    card_footer.markdown(get_field(&find_crate, |info| {
         format!(
             "[Open in crates.io](https://crates.io/crates/{})",
             info.name
         )
     }));
-    let pill_code = get_field(&in_list, |info| pill(&info.name));
+    let pill_code = get_field(&find_crate, |info| pill(&info.name));
     let pill_box = card.expander("Get a pill for your README");
     pill_box.markdown(&pill_code); // the pill itself
     pill_box.markdown(pill_code.map(|code| format!("```markdown\n{code}\n```")));

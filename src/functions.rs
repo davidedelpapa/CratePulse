@@ -37,11 +37,10 @@ impl CrateInfo {
             description: words("description"),
             downloads: number("downloads"),
             recent: number("recent_downloads"),
-            version: info["version"]
+            version: info["default_version"]
                 .as_str()
                 .map(|v| v.split('+').next().unwrap_or(v).to_string())
-                .unwrap_or_default()
-                .to_string(),
+                .unwrap_or_default(),
         })
     }
 }
