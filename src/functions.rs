@@ -1,4 +1,5 @@
 use dappr::prelude::*;
+use dappr::web_sys::js_sys::Date;
 
 /// How many characters of a description the leaderboard shows.
 const PREVIEW_CHARS: usize = 40;
@@ -67,6 +68,22 @@ pub fn same_crate(a: &str, b: &str) -> bool {
     a.trim().to_lowercase().replace('-', "_") == b.trim().to_lowercase().replace('-', "_")
 }
 
+/// The Mondays of the last 11 full weeks, oldest first
+fn full_weeks() -> DTable {
+    const DAY: f64 = 24.0 * 60.0 * 60.0 * 1000.0; // in milliseconds
+    let today = Date::new_0();
+    let since_monday = (today.get_utc_day() + 6) % 7; // Sunday is 0
+    let monday = today.get_time() - f64::from(since_monday) * DAY;
+
+    let mut weeks = DTable::with_columns(&["date"]);
+    for back in (1..=11).rev() {
+        let week = Date::new(&(monday - f64::from(back) * 7.0 * DAY).into());
+        let text = String::from(week.to_iso_string()); // 2026-12-21T18:59:53.000Z
+        weeks.push_row([&text[..10]]);
+    }
+    weeks
+}
+
 /// The crate list as the leaderboard to show
 pub fn leaderboard(crates: &DTable) -> DTable {
     crates
@@ -93,19 +110,13 @@ pub fn parse_downloads(text: &str) -> Result<DTable, String> {
 }
 
 pub fn weekly(downloads: &DTable) -> DTable {
-    let today = downloads
-        .rows()
-        .filter_map(|row| row.text("date").map(String::from))
-        .max();
-    let d = downloads
-        .filter(|row| row.text("date") != today.as_deref())
+    let sums = downloads
+        .dates_to("date", Period::Week)
         .group_by("date")
-        .sum("downloads")
-        .dates_to("date", Period::Week);
-    d.group_by("date")
-        .agg([Agg::sum("downloads"), Agg::count().named("days")])
-        .filter(|row| row.number("days") == Some(7.0))
-        .sort_by("date", false)
+        .sum("downloads");
+    full_weeks()
+        .left_join(&sums, "date")
+        .fill_missing("downloads", 0)
         .with_window("growth", Window::pct_change("downloads"))
         .select(&["date", "downloads", "growth"])
 }
