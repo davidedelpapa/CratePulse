@@ -84,6 +84,12 @@ fn full_weeks() -> DTable {
     weeks
 }
 
+/// One of the totals crates.io publishes about itself
+pub fn site_total(text: &str, key: &str) -> Result<f64, String> {
+    let json: serde_json::Value = serde_json::from_str(text).map_err(|e| e.to_string())?;
+    json[key].as_f64().ok_or(format!("crates.io sent no {key}"))
+}
+
 /// The crate list as the leaderboard to show
 pub fn leaderboard(crates: &DTable) -> DTable {
     crates

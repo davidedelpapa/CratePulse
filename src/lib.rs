@@ -1,8 +1,8 @@
 use dappr::prelude::*;
 mod functions;
 use functions::{
-    CrateInfo, column_total, compare_slot, copy, delayed, get_field, is_crate_name, latest_info,
-    leaderboard, only_changes, parse_downloads, parse_versions, pill, same_crate, weekly,
+    CrateInfo, compare_slot, copy, delayed, get_field, is_crate_name, latest_info, leaderboard,
+    only_changes, parse_downloads, parse_versions, pill, same_crate, site_total, weekly,
 };
 
 #[dappr::main]
@@ -158,9 +158,11 @@ fn app(dapp: &Dapp) {
             info.name
         )
     }));
+
+    //card.markdown("![Crate Pulse pill](pill.svg)");
     let pill_code = get_field(&find_crate, |info| pill(&info.name));
-    let pill_box = card.expander("Get a pill for your README");
-    pill_box.markdown(&pill_code); // the pill itself
+    card.markdown(&pill_code); // the pill itself
+    let pill_box = card.expander("Get this pill for your README");
     pill_box.markdown(pill_code.map(|code| format!("```markdown\n{code}\n```")));
 
     let label = Signal::new("Copy".to_string());
@@ -209,19 +211,36 @@ fn app(dapp: &Dapp) {
     compare_moreinfo.table(&side_by_side);
     // ------------------------------ End Comparison ------------------------------
 
-    header!("Crates.io");
+    header!("crates.io today");
     // Metrics figures
-    let count = table.map(|t| t.n_rows().to_string());
-    let total = table.map(|t| column_total(t, "downloads"));
-    let last90 = table.map(|t| column_total(t, "recent_downloads"));
+    //let count = table.map(|t| t.n_rows().to_string());
+    //let total = table.map(|t| column_total(t, "downloads"));
+    //let last90 = table.map(|t| column_total(t, "recent_downloads"));
+
+    let summary = fetch_text("https://crates.io/api/v1/summary");
+    let crates_count = summary.map(|s| s.and_then(|text| site_total(text, "num_crates")));
+    let all_downloads = summary.map(|s| s.and_then(|text| site_total(text, "num_downloads")));
+
+    let share = computed!(table, all_downloads => {
+        let top = table.column("downloads").map(|c| c.sum()).unwrap_or_default();
+        all_downloads
+            .ready()
+            .map(|all| format!("{:.0}%", top / all * 100.0))
+            .unwrap_or_default()
+    });
+
+    let count = crates_count.map(|n| format_compact(n.ready_or_default()));
+    let total_downloads = all_downloads.map(|n| format_compact(n.ready_or_default()));
 
     let metric_section = dapp.section().centered();
+    metric_section.load_status(&crates_count);
     let [left, center, right] = metric_section.columns();
     left.metric("Crates", count);
-    center.metric("Total downloads", total);
-    right.metric("Last 90 days", last90);
+    center.metric("Total downloads", total_downloads);
+    right.metric("Share of the top 1,000", share);
 
-    header!("Leaderboard");
+    header!("Top 1,000 crates");
+    caption!("By downloads, all time");
 
     let shown = table.map(leaderboard);
     let board = dapp
