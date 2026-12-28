@@ -213,10 +213,6 @@ fn app(dapp: &Dapp) {
 
     header!("crates.io today");
     // Metrics figures
-    //let count = table.map(|t| t.n_rows().to_string());
-    //let total = table.map(|t| column_total(t, "downloads"));
-    //let last90 = table.map(|t| column_total(t, "recent_downloads"));
-
     let summary = fetch_text("https://crates.io/api/v1/summary");
     let crates_count = summary.map(|s| s.and_then(|text| site_total(text, "num_crates")));
     let all_downloads = summary.map(|s| s.and_then(|text| site_total(text, "num_downloads")));
@@ -247,6 +243,7 @@ fn app(dapp: &Dapp) {
         .table(&shown)
         .sort_by("downloads", true)
         .search()
+        .page_size(50)
         .format("downloads", Format::Compact)
         .format("last 90 days", Format::Compact);
 

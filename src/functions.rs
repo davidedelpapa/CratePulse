@@ -98,13 +98,6 @@ pub fn leaderboard(crates: &DTable) -> DTable {
         .rename("recent_downloads", "last 90 days")
 }
 
-/// Sum aggregation for metrics
-pub fn column_total(t: &DTable, column: &str) -> String {
-    t.column(column)
-        .map(|c| format_compact(c.sum()))
-        .unwrap_or_default()
-}
-
 /// Json parser for info from crates.io
 pub fn parse_downloads(text: &str) -> Result<DTable, String> {
     let json: serde_json::Value = serde_json::from_str(text).map_err(|e| e.to_string())?;
