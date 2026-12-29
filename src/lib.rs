@@ -24,6 +24,9 @@ fn app(dapp: &Dapp) {
     dapp.page_width(PageWidth::Full);
     dapp.title("Crate Pulse").centered();
     dapp.subtitle("The Rust ecosystem, live.").centered();
+    // Here and not only in the footer, which is far down and hidden in an embed.
+    dapp.caption("An independent project, not affiliated with crates.io.")
+        .centered();
 
     // The top 1,000 crates: a file, made again at every deploy.
     let crates = fetch_table("data/top_crates.csv");
@@ -41,6 +44,7 @@ fn app(dapp: &Dapp) {
         "Built with ❤️ and [Dappr](https://github.com/davidedelpapa/dappr) \
          ([source](https://github.com/davidedelpapa/CratePulse)). \
          Data from [crates.io](https://crates.io): the top 1,000 are refreshed \
-         once a day, everything else is live. Not an official crates.io project.",
+         once a day, everything else is live. An independent project, not \
+         affiliated with crates.io.",
     );
 }

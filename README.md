@@ -2,7 +2,9 @@
 
 The Rust ecosystem, live.
 
-> Built with ❤️ and [Dappr](https://github.com/davidedelpapa/dappr). Data from [crates.io](https://crates.io/). Not an official crates.io project.
+> Built with ❤️ and [Dappr](https://github.com/davidedelpapa/dappr). Data from [crates.io](https://crates.io/).
+
+**Crate Pulse is an independent project, not affiliated with crates.io.**
 
 You can scout the crates.io ecosystem, visualize a single crate or compare crates.
 
