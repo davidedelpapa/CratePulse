@@ -6,6 +6,8 @@ The Rust ecosystem, live.
 
 **Crate Pulse is an independent project, not affiliated with crates.io.**
 
+How Dappr itself is doing: [![Crate Pulse](https://davidedelpapa.github.io/CratePulse/pill.svg)](https://davidedelpapa.github.io/CratePulse/?crate=dappr)
+
 You can scout the crates.io ecosystem, visualize a single crate or compare crates.
 
 [![Crate Pulse comparing four crates, in light and dark](img/screenshot.png)](https://davidedelpapa.github.io/CratePulse/?multi=true&compare=serde,tokio,rand,syn)

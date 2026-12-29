@@ -22,6 +22,7 @@ mod weekly;
 #[dappr::main]
 fn app(dapp: &Dapp) {
     dapp.page_width(PageWidth::Full);
+    dapp.nav().link("Built with Dappr", "https://dappr.dev");
     dapp.title("Crate Pulse").centered();
     dapp.subtitle("The Rust ecosystem, live.").centered();
     // Here and not only in the footer, which is far down and hidden in an embed.
