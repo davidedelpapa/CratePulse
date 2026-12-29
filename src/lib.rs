@@ -1,8 +1,8 @@
 use dappr::prelude::*;
 mod functions;
 use functions::{
-    CrateInfo, compare_slot, copy, delayed, get_field, is_crate_name, latest_info, leaderboard,
-    only_changes, parse_downloads, parse_versions, pill, same_crate, site_total, weekly,
+    CrateInfo, copy, delayed, downloads_url, get_field, is_crate_name, latest_info, leaderboard,
+    parse_downloads, parse_versions, pill, same_crate, site_total, weekly,
 };
 
 #[dappr::main]
@@ -36,12 +36,14 @@ fn app(dapp: &Dapp) {
         .text_input("Crate")
         .placeholder("Select crate by name...")
         .suggest(&suggestions)
+        .match_as(|text| text.replace('_', "-"))
         .in_address("crate")
         .visible(comparison_switch.value().map(|val| val == &false));
     let picked = crate_name.value();
 
     let compare_box = sidebar
-        .multiselect("Compare (up to 4)", &suggestions)
+        .multiselect("Compare several crates", &suggestions)
+        .match_as(|text| text.replace('_', "-"))
         .visible(comparison_switch.value())
         .placeholder("Add a crate...")
         .in_address("compare");
@@ -63,7 +65,7 @@ fn app(dapp: &Dapp) {
             String::new()
         }
     });
-    let lookup = fetch_text(only_changes(&lookup_url))
+    let lookup = fetch_text(&lookup_url.distinct())
         .map(|state| state.and_then(|text| CrateInfo::from_json(text)));
 
     let find_crate: Signal<Option<CrateInfo>> = computed!(in_list, lookup => {
@@ -108,7 +110,7 @@ fn app(dapp: &Dapp) {
         .centered();
     overview_center
         .metric(
-            "Last 90 Days",
+            "recent_downloads",
             get_field(&find_crate, |info| format_compact(info.recent)),
         )
         .centered();
@@ -125,12 +127,12 @@ fn app(dapp: &Dapp) {
         .visible(weeks.map(|w| w.ready().is_some()));
 
     // Growth area-chart
-    let growth_chart = downloads
+    downloads
         .area_chart(&weeks, "date", "downloads")
         .title("Downloads per week")
         .height(260)
-        .visible(weeks.map(|w| w.ready().is_some()));
-    growth_chart.add_class("no-chart-data");
+        .visible(weeks.map(|w| w.ready().is_some()))
+        .show_data(false);
     // Load more info on teh crate straight from crates.io
     downloads.load_status(&moreinfo_table);
     let moreinfo = downloads.expander("Weekly figures");
@@ -148,7 +150,11 @@ fn app(dapp: &Dapp) {
     versions.load_status(&versions_table);
     versions
         .table(&versions_table)
-        .format("Downloads", Format::Compact)
+        .format("downloads", Format::Compact)
+        .label("num", "Version")
+        .label("created_at", "Published")
+        .label("rust_version", "Rust Version")
+        .label("downloads", "Downloads")
         .max_rows(10);
 
     let card_footer = card.section();
@@ -179,36 +185,46 @@ fn app(dapp: &Dapp) {
     let compare = dapp.section().visible(computed!(compared, comparing => {
         compared.len() > 1 && comparing
     }));
-    let mut all = Signal::new(DTable::new());
-    for place in 0..4 {
-        let slot = compare_slot(&compared, place);
-        compare.load_status(&slot);
-        all = all
-            .zip(&slot)
-            .map(|(table, slot)| table.append(&slot.ready_or_default()));
-    }
+    let urls = compared.map(|names| {
+        names
+            .iter()
+            .map(|name| downloads_url(name))
+            .collect::<Vec<_>>()
+    });
+    let weeklies = fetch_texts(&urls).map(|answers| {
+        answers
+            .iter()
+            .map(|answer| answer.and_then(|text| parse_downloads(text)).map(weekly))
+            .collect::<Vec<_>>()
+    });
+    compare.load_status(&weeklies.map(|answers| Loadable::all(answers))); // Cumulative load spinner
+    let all = compared.zip(&weeklies).map(|(names, answers)| {
+        let mut all = DTable::new();
+        for (name, answer) in names.iter().zip(answers) {
+            if let Some(weeks) = answer.ready() {
+                all = all.append(&weeks.with_column("crate", |_| name.as_str()));
+            }
+        }
+        all
+    });
     let chart_title = compare.header(compared.map(|names| {
         format!(
             "Crates compared: {}",
-            names.iter().take(4).cloned().collect::<Vec<_>>().join(", ")
+            names.iter().cloned().collect::<Vec<_>>().join(", ")
         )
     }));
     chart_title.visible(all.map(|t| t.n_rows() > 0)).centered();
-    let compare_chart = compare
+    compare
         .line_chart(&all, "date", "downloads")
         .series_by("crate")
-        .visible(all.map(|t| t.n_rows() > 0));
-    compare_chart.add_class("no-chart-data");
+        .visible(all.map(|t| t.n_rows() > 0))
+        .show_data(false);
 
     let compare_moreinfo = compare.expander("Comparison data");
-    let side_by_side = all.map(|t| {
-        t.with_column("downloads", |row| {
-            row.number("downloads").map(format_compact)
-        })
-        .rename("date", "Date")
-        .pivot("Date", "crate", "downloads")
-    });
-    compare_moreinfo.table(&side_by_side);
+    compare_moreinfo
+        .table(all.map(|t| t.pivot("date", "crate", "downloads")))
+        .label("date", "Date")
+        .format_numbers(Format::Compact);
     // ------------------------------ End Comparison ------------------------------
 
     header!("crates.io today");
@@ -245,13 +261,14 @@ fn app(dapp: &Dapp) {
         .search()
         .page_size(50)
         .format("downloads", Format::Compact)
-        .format("last 90 days", Format::Compact);
+        .format("recent_downloads", Format::Compact)
+        .label("recent_downloads", "Last 90 days");
 
     board.row_clicked(move |row| {
         let name = row.text("name").unwrap_or_default().to_string();
         if comparison_switch.get() {
             let mut names = compare_box.get();
-            if names.len() < 4 && !names.contains(&name) {
+            if !names.contains(&name) {
                 names.push(name);
                 compare_box.set(names);
             }
