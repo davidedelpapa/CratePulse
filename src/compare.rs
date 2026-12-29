@@ -46,9 +46,12 @@ pub fn show(dapp: &Dapp, choice: &Choice) {
         .header(names.map(|names| format!("Crates compared: {}", names.join(", "))))
         .visible(&any)
         .centered();
+    // The answers arrive in any order. `series_order` gives each crate its
+    // colour from the names, so a link shows the same colours to everyone.
     compare
         .line_chart(&all, "date", "downloads")
         .series_by("crate")
+        .series_order(&names)
         .show_data(false)
         .visible(&any);
 
