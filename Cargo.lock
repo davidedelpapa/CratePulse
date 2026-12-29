@@ -8,7 +8,6 @@ version = "0.1.0"
 dependencies = [
  "dappr",
  "serde_json",
- "web-sys",
 ]
 
 [[package]]
@@ -199,7 +198,7 @@ dependencies = [
 [[package]]
 name = "dappr"
 version = "0.1.0"
-source = "git+https://github.com/davidedelpapa/dappr#cd42a7ac378133698c910ec79c68bc3241eb3704"
+source = "git+https://github.com/davidedelpapa/dappr#7d2640534db8b0a3c466b1c8020213e8c70b8627"
 dependencies = [
  "csv",
  "dappr-macros",
@@ -216,7 +215,7 @@ dependencies = [
 [[package]]
 name = "dappr-macros"
 version = "0.1.0"
-source = "git+https://github.com/davidedelpapa/dappr#cd42a7ac378133698c910ec79c68bc3241eb3704"
+source = "git+https://github.com/davidedelpapa/dappr#7d2640534db8b0a3c466b1c8020213e8c70b8627"
 dependencies = [
  "lightningcss",
  "proc-macro2",
