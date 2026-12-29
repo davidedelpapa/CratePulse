@@ -10,4 +10,3 @@ name = "crate_pulse"
 [dependencies]
 dappr = { git = "https://github.com/davidedelpapa/dappr" }
 serde_json = "1"
-web-sys = { version = "0.3", features = ["Clipboard", "Navigator", "Window"] }
