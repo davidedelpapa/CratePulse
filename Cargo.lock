@@ -198,7 +198,8 @@ dependencies = [
 [[package]]
 name = "dappr"
 version = "0.1.0"
-source = "git+https://github.com/davidedelpapa/dappr#029f549a7de5d20ef88ae8fd8ff33957f56a0faf"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6351fa7572c6b4469029a063401f621ebff6bc3e4915fe9ccc9901366d1d1805"
 dependencies = [
  "csv",
  "dappr-macros",
@@ -215,7 +216,8 @@ dependencies = [
 [[package]]
 name = "dappr-macros"
 version = "0.1.0"
-source = "git+https://github.com/davidedelpapa/dappr#029f549a7de5d20ef88ae8fd8ff33957f56a0faf"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2179a7eee3dca24db19836e2d80c30d22c867d4d14d05ca2792eace948aa840f"
 dependencies = [
  "lightningcss",
  "proc-macro2",

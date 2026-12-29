@@ -8,5 +8,5 @@ crate-type = ["cdylib", "rlib"]
 name = "crate_pulse"
 
 [dependencies]
-dappr = { git = "https://github.com/davidedelpapa/dappr" }
+dappr = "0.1"
 serde_json = "1"
